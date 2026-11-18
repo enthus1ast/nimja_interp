@@ -208,6 +208,30 @@ writeFile(t / "partials/_item.nimja", "({{ name }})")
 writeFile(t / "nested.nimja", "{% include \"partials/_item.nimja\" %}")
 check tmplf(t / "nested.nimja", s), "(World)"
 
+# Includes inside a block, a loop or an `if` are just as common as top level
+# ones - they all have to render.
+writeFile(
+  t / "inblock.nimja",
+  "{% extends \"master.nimja\" %}{% block body %}[{% include \"partial.nimja\" %}]" &
+    "{% endblock %}",
+)
+check tmplf(t / "inblock.nimja", s),
+  "<html><title>default</title><body>[<P>World</P>]</body></html>"
+let loopScope = newScope()
+loopScope.setVar("name", initValue("x"))
+loopScope.setVar("nums", initArray(@[initValue(1), initValue(2)]))
+check tmpls(
+  "{% for n in nums %}{% include \"partials/_item.nimja\" %}{% endfor %}",
+  loopScope, t
+), "(x)(x)"
+check tmpls(
+  "{% if name %}{% include \"partials/_item.nimja\" %}{% else %}nope{% endif %}",
+  loopScope, t
+), "(x)"
+writeFile(t / "partials/_deep.nimja", "<<{% include \"_item.nimja\" %}>>")
+writeFile(t / "deep.nimja", "{% include \"partials/_deep.nimja\" %}")
+check tmplf(t / "deep.nimja", s), "<<(World)>>"
+
 writeFile(t / "defs.nimja", "{% block greeting %}hello {{ name }}{% endblock %}")
 writeFile(
   t / "useimport.nimja", "{% importnimja \"defs.nimja\" %}[{% render greeting %}]"
@@ -259,6 +283,9 @@ check "{{ \"ab\".reverse }}", "ba", eb
 check "{{ \"-\".repeat(3) }}", "---", eb
 check "{{ \"  x \".trim }}", "x", eb
 check "{{ xs.reverse.len }}", "3", eb
+check "{{ xs.size }}", "3", eb
+check "{{ s.size }}", "34", eb
+check "{{ xs.size > 0 }}", "true", eb
 
 echo "--- scope ---"
 let outer = newScope()

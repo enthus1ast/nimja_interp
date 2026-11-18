@@ -128,7 +128,8 @@ proc newIdent*(name: string): NNode =
 
 const builtinNames* =
   @[
-    "len", "count", "pairs", "items", "keys", "values", "sample", "upper", "lower",
+    "len", "count", "size", "pairs", "items", "keys", "values", "sample",
+    "upper", "lower",
     "strip", "trim", "capitalize", "escape", "startsWith", "endsWith", "contains",
     "replace", "reverse", "repeat", "join", "abs", "int", "float", "str", "string",
   ]

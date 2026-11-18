@@ -246,7 +246,7 @@ proc callBuiltin*(callee: string, args: seq[Value]): Value =
     else:
       nil
   case callee
-  of "len", "count":
+  of "len", "count", "size":
     return initValue(arg0.lenOf)
   of "pairs":
     # An array of {key, value} objects so `for k, v in x.pairs()` destructures.
@@ -654,22 +654,33 @@ proc loadCompile(path: string, seen: seq[string]): Template =
   chain.add(path)
   compileSrc(readFile(path), parentDir(path), chain)
 
+proc attachNested(node: NNode, baseDir: string, seen: seq[string],
+                 overrides: var OrderedTable[string, NNode]) =
+  ## Inline every `include` and register every `importnimja` at any depth.
+  ## Templates live inside `block`, `for` and `if` bodies as often as they do
+  ## at the top level, so the walk has to be total.
+  if node.isNil:
+    return
+  for c in node.children:
+    case c.kind
+    of nInclude:
+      # Only attach once: a template compiled earlier already carries its own
+      # children, and re-reading it here would ignore its base directory.
+      if c.children.len == 0:
+        c.children.add(loadCompile(resolvePath(c.ident, baseDir), seen).root)
+    of nImport:
+      collectBlocks(
+        loadCompile(resolvePath(c.ident, baseDir), seen).root, overrides
+      )
+    else:
+      attachNested(c, baseDir, seen, overrides)
+
 proc compileSrc(src: string, baseDir: string, seen: seq[string]): Template =
   let root = parseTemplate(src)
   result =
     Template(root: root, baseDir: baseDir, overrides: initOrderedTable[string, NNode]())
-  # Inline included files and pull imported blocks into scope.
-  for i in 0 ..< root.children.len:
-    let c = root.children[i]
-    case c.kind
-    of nInclude:
-      c.children.add(loadCompile(resolvePath(c.ident, baseDir), seen).root)
-    of nImport:
-      collectBlocks(
-        loadCompile(resolvePath(c.ident, baseDir), seen).root, result.overrides
-      )
-    else:
-      discard
+  # Inline included files and pull imported blocks into scope, at any depth.
+  attachNested(root, baseDir, seen, result.overrides)
   # `extends` swaps in the master's AST and keeps our blocks as overrides.
   var masterName = ""
   for c in root.children:
