@@ -1,0 +1,11 @@
+{% extends "master.nimja" %}
+{% block title %}Hello {{ name }}{% endblock %}
+{% block content %}
+  <p>You have {{ count }} messages.</p>
+  <ul>
+    {% for i, item in items %}
+    <li>{{ i }}: {{ item }}</li>
+    {% endfor %}
+  </ul>
+  {{ name or "anonymous" }}
+{% endblock %}

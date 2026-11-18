@@ -1,0 +1,9 @@
+# nimble
+nimble.develop
+nimble.paths
+nimbledeps/
+nimcache/
+
+# build output
+bin/
+docs/

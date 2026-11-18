@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html>
+  <head><title>{% block title %}Nimja Interp{% endblock %}</title></head>
+  <body>
+    {% include "partials/_nav.nimja" %}
+    <main>{% block content %}nothing here{% endblock %}</main>
+  </body>
+</html>
