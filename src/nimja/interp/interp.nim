@@ -39,6 +39,15 @@ proc getVar*(scope: Scope, name: string): Value =
       break
   nil
 
+proc `[]`*(scope: Scope, name: string): Value =
+  ## Variable-access sugar: `scope[name]` reads a variable, walking the
+  ## parent chain. A missing variable is `nil`.
+  getVar(scope, name)
+
+proc `[]=`*(scope: Scope, name: string, v: Value) =
+  ## Variable-set sugar: `scope[name] = value` sets a variable.
+  setVar(scope, name, v)
+
 proc defineBlock*(scope: Scope, name: string, node: NNode) =
   ## Register a named block fragment.
   scope.blocks[name] = node
