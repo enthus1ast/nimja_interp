@@ -219,6 +219,25 @@ proc binOp*(a, b: Value, op: string): Value =
 # Builtins
 # ---------------------------------------------------------------------------
 
+proc escapeHtml*(s: string): string =
+  ## Escapes `& < > " '` for safe embedding in HTML/XML text and attributes.
+  ## Output is XML-safe too, which is what feeds and sitemaps need.
+  result = newStringOfCap(s.len + s.len div 8)
+  for c in s:
+    case c
+    of '&':
+      result.add("&amp;")
+    of '<':
+      result.add("&lt;")
+    of '>':
+      result.add("&gt;")
+    of '"':
+      result.add("&quot;")
+    of '\'':
+      result.add("&#39;")
+    else:
+      result.add(c)
+
 proc callBuiltin*(callee: string, args: seq[Value]): Value =
   ## Call a builtin function by name. Kept small for the JSON-like subset.
   let arg0 =
@@ -266,17 +285,68 @@ proc callBuiltin*(callee: string, args: seq[Value]): Value =
       return arg0.vals[rand(arg0.vals.len - 1)]
     else:
       return nil
-  of "upper", "lower", "strip", "capitalize":
+  of "upper", "lower", "strip", "trim", "capitalize", "escape":
     let s = arg0.valueToStr
     case callee
     of "upper":
       return initValue(s.toUpperAscii)
     of "lower":
       return initValue(s.toLowerAscii)
-    of "strip":
+    of "strip", "trim":
       return initValue(s.strip)
+    of "escape":
+      return initValue(s.escapeHtml)
     else:
       return initValue(s.capitalizeAscii)
+  of "startsWith", "endsWith", "contains":
+    let s = arg0.valueToStr
+    let needle =
+      if args.len > 1:
+        args[1].valueToStr
+      else:
+        ""
+    case callee
+    of "startsWith":
+      return initValue(s.startsWith(needle))
+    of "endsWith":
+      return initValue(s.endsWith(needle))
+    else:
+      return initValue(s.contains(needle))
+  of "replace":
+    let s = arg0.valueToStr
+    let needle =
+      if args.len > 1:
+        args[1].valueToStr
+      else:
+        ""
+    let repl =
+      if args.len > 2:
+        args[2].valueToStr
+      else:
+        ""
+    return initValue(s.replace(needle, repl))
+  of "reverse":
+    if arg0 != nil and arg0.kind == vkArray:
+      var rev = newSeq[Value](arg0.arr.len)
+      for i, item in arg0.arr:
+        rev[arg0.arr.len - 1 - i] = item
+      return initArray(rev)
+    let s = arg0.valueToStr
+    var outStr = newStringOfCap(s.len)
+    for i in countdown(s.len - 1, 0):
+      outStr.add(s[i])
+    return initValue(outStr)
+  of "repeat":
+    let s = arg0.valueToStr
+    let n =
+      if args.len > 1:
+        toInt(args[1])
+      else:
+        0
+    var outStr = ""
+    for i in 0 ..< n:
+      outStr.add(s)
+    return initValue(outStr)
   of "join":
     let sep =
       if args.len > 1:

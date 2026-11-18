@@ -71,9 +71,10 @@ literals (`int`, `float`, `"string"` with `\n \t \\` escapes, `true`, `false`,
 as methods or functions. `and`/`or` yield an operand (Python style), so
 `name or "anonymous"` behaves as you would hope.
 
-Builtins (usable as `x.f()` or `f(x)`): `len`/`count`, `pairs`, `items`,
-`keys`, `values`, `sample`, `upper`, `lower`, `strip`, `capitalize`, `join`,
-`abs`, `int`, `float`, `str`.
+Builtins (usable as `x.f()`, `x.f` or `f(x)`): `len`/`count`, `pairs`, `items`,
+`keys`, `values`, `sample`, `upper`, `lower`, `strip`/`trim`, `capitalize`,
+`escape` (HTML/XML), `startsWith`, `endsWith`, `contains`, `replace`, `reverse`,
+`repeat`, `join`, `abs`, `int`, `float`, `str`.
 
 `{% for %}` iterates arrays (index, value), objects (key, value), `pairs()`
 output (key, value) and strings (index, char).

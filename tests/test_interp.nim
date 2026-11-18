@@ -244,6 +244,22 @@ except IOError:
   echo "FAIL extends cycle: could not read fixture"
 removeDir(dir)
 
+echo "--- string builtins ---"
+let eb = newScope()
+eb.setVar("s", initValue("Tom & Jerry <3 \"quotes\" & 'single'"))
+eb.setVar("xs", initArray(@[initValue(1), initValue(2), initValue(3)]))
+check "{{ s.escape }}", "Tom &amp; Jerry &lt;3 &quot;quotes&quot; &amp; &#39;single&#39;", eb
+check "{{ \"a<b\".escape }}", "a&lt;b", eb
+check "{{ s.contains(\"Jerry\") }}", "true", eb
+check "{{ s.startsWith(\"Tom\") }}", "true", eb
+check "{{ s.endsWith(\"single'\") }}", "true", eb
+check "{{ s.replace(\"&\", \"and\") }}", "Tom and Jerry <3 \"quotes\" and 'single'", eb
+check "{{ xs.reverse.join(\",\") }}", "3,2,1", eb
+check "{{ \"ab\".reverse }}", "ba", eb
+check "{{ \"-\".repeat(3) }}", "---", eb
+check "{{ \"  x \".trim }}", "x", eb
+check "{{ xs.reverse.len }}", "3", eb
+
 echo "--- scope ---"
 let outer = newScope()
 outer.setVar("a", initValue(1))

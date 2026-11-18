@@ -126,6 +126,18 @@ proc newIdent*(name: string): NNode =
   n.ident = name
   n
 
+const builtinNames* =
+  @[
+    "len", "count", "pairs", "items", "keys", "values", "sample", "upper", "lower",
+    "strip", "trim", "capitalize", "escape", "startsWith", "endsWith", "contains",
+    "replace", "reverse", "repeat", "join", "abs", "int", "float", "str", "string",
+  ]
+  ## Every builtin callable from a template.
+
+proc isBuiltin*(name: string): bool =
+  ## True when `name` is the name of a builtin function.
+  builtinNames.contains(name)
+
 # ---------------------------------------------------------------------------
 # Lexer: split template into parts
 # ---------------------------------------------------------------------------
@@ -321,7 +333,14 @@ proc parseExpr*(s: string): NNode =
         while pos < t.len and (t[pos].isAlnumC or t[pos] == '_'):
           name.add(t[pos])
           inc pos
-        node = newDot(node, name)
+        var field = newDot(node, name)
+        # A builtin used as a bare property (`{{ xs.len }}`, `{{ s.upper }}`) is
+        # a zero-argument call. Fields of the same name still win, because this
+        # node only becomes a call when no `(` follows.
+        skipWs()
+        if name.isBuiltin and not (not atEnd() and t[pos] == '('):
+          field = newCall(field)
+        node = field
       elif t[pos] == '(':
         inc pos
         var args: seq[NNode] = @[]
