@@ -1,11 +1,11 @@
 import nimja_interp
 
 let scope = newScope()
-setVar(scope, "name", initValue("World"))
-setVar(scope, "count", initValue(3))
-setVar(scope, "price", initValue(1.5))
-setVar(scope, "tags", initArray(@[initValue("alpha"), initValue("beta")]))
-setVar(scope, "nums", initArray(@[initValue(1), initValue(2), initValue(3)]))
+scope["name"] = initValue("World")
+scope["count"] = initValue(3)
+scope["price"] = initValue(1.5)
+scope["tags"] = initArray(@[initValue("alpha"), initValue("beta")])
+scope["nums"] = initArray(@[initValue(1), initValue(2), initValue(3)])
 
 echo "=== basic output ==="
 echo tmpls("Hello, {{ name }}! You have {{ count }} messages.", scope)
@@ -22,7 +22,7 @@ echo "=== for over object pairs ==="
 let users = initObject(
   @["alice", "bob"], @[initValue("alice@example.com"), initValue("bob@example.com")]
 )
-setVar(scope, "users", users)
+scope["users"] = users
 echo tmpls("{% for k, v in users.pairs() %}{{k}}=<{{v}}>{% endfor %}", scope)
 
 echo "=== arithmetic / precedence ==="
