@@ -23,12 +23,9 @@ proc newScope*(parent: Option[Scope] = none(Scope)): Scope =
     parent: parent,
   )
 
-proc setVar*(scope: Scope, name: string, v: Value) =
-  scope.vars[name] = v
-
-proc getVar*(scope: Scope, name: string): Value =
-  ## Look up a variable, walking up the parent chain. Returns a nil `Value`
-  ## when the variable is not defined.
+proc `[]`*(scope: Scope, name: string): Value =
+  ## Read a variable, walking up the parent chain. A missing variable is a
+  ## nil `Value` ("undefined").
   var s: Scope = scope
   while s != nil:
     if s.vars.hasKey(name):
@@ -39,14 +36,9 @@ proc getVar*(scope: Scope, name: string): Value =
       break
   nil
 
-proc `[]`*(scope: Scope, name: string): Value =
-  ## Variable-access sugar: `scope[name]` reads a variable, walking the
-  ## parent chain. A missing variable is `nil`.
-  getVar(scope, name)
-
 proc `[]=`*(scope: Scope, name: string, v: Value) =
-  ## Variable-set sugar: `scope[name] = value` sets a variable.
-  setVar(scope, name, v)
+  ## Set a variable in this scope (writes never propagate to the parent).
+  scope.vars[name] = v
 
 proc defineBlock*(scope: Scope, name: string, node: NNode) =
   ## Register a named block fragment.
@@ -403,7 +395,7 @@ proc evalExpr*(node: NNode, scope: Scope): Value =
     of liBool:
       initValue(node.boolVal)
   of nIdent:
-    getVar(scope, node.ident)
+    scope[node.ident]
   of nDot:
     getField(evalExpr(node.children[0], scope), node.text)
   of nIndex:
@@ -499,12 +491,12 @@ proc bindLoopVars(scope: Scope, names: seq[string], key, value: Value) =
   if names.len == 0:
     return
   if names.len == 1:
-    scope.setVar(names[0], value)
+    scope[names[0]] = value
   else:
-    scope.setVar(names[0], key)
-    scope.setVar(names[1], value)
+    scope[names[0]] = key
+    scope[names[1]] = value
     for i in 2 ..< names.len:
-      scope.setVar(names[i], nil)
+      scope[names[i]] = nil
 
 proc renderNodes*(nodes: openArray[NNode], scope: Scope, buf: var string): ControlFlow =
   ## Render a list of AST nodes, appending to `buf`.
@@ -518,7 +510,7 @@ proc renderNodes*(nodes: openArray[NNode], scope: Scope, buf: var string): Contr
     of nExprStmt:
       discard evalExpr(node.children[0], scope)
     of nLet, nAssign:
-      setVar(scope, node.ident, evalExpr(node.children[0], scope))
+      scope[node.ident] = evalExpr(node.children[0], scope)
     of nIf:
       # children: [cond, thenBody, (elifCond, elifBody)*, elseBody]
       var body = node.children[1]

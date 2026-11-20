@@ -33,16 +33,13 @@ proc checkErr*(tmpl: string, msgPart = "") =
 
 proc mkScope(): Scope =
   let s = newScope()
-  s.setVar("name", initValue("World"))
-  s.setVar("count", initValue(3))
-  s.setVar("price", initValue(1.5))
-  s.setVar("nums", initArray(@[initValue(1), initValue(2), initValue(3)]))
-  s.setVar("tags", initArray(@[initValue("alpha"), initValue("beta")]))
-  s.setVar(
-    "users",
-    initObject(
-      @["alice", "bob"], @[initValue("alice@example.com"), initValue("bob@example.com")]
-    ),
+  s["name"] = initValue("World")
+  s["count"] = initValue(3)
+  s["price"] = initValue(1.5)
+  s["nums"] = initArray(@[initValue(1), initValue(2), initValue(3)])
+  s["tags"] = initArray(@[initValue("alpha"), initValue("beta")])
+  s["users"] = initObject(
+    @["alice", "bob"], @[initValue("alice@example.com"), initValue("bob@example.com")],
   )
   s
 
@@ -218,8 +215,8 @@ writeFile(
 check tmplf(t / "inblock.nimja", s),
   "<html><title>default</title><body>[<P>World</P>]</body></html>"
 let loopScope = newScope()
-loopScope.setVar("name", initValue("x"))
-loopScope.setVar("nums", initArray(@[initValue(1), initValue(2)]))
+loopScope["name"] = initValue("x")
+loopScope["nums"] = initArray(@[initValue(1), initValue(2)])
 check tmpls(
   "{% for n in nums %}{% include \"partials/_item.nimja\" %}{% endfor %}",
   loopScope, t
@@ -270,8 +267,8 @@ removeDir(dir)
 
 echo "--- string builtins ---"
 let eb = newScope()
-eb.setVar("s", initValue("Tom & Jerry <3 \"quotes\" & 'single'"))
-eb.setVar("xs", initArray(@[initValue(1), initValue(2), initValue(3)]))
+eb["s"] = initValue("Tom & Jerry <3 \"quotes\" & 'single'")
+eb["xs"] = initArray(@[initValue(1), initValue(2), initValue(3)])
 check "{{ s.escape }}", "Tom &amp; Jerry &lt;3 &quot;quotes&quot; &amp; &#39;single&#39;", eb
 check "{{ \"a<b\".escape }}", "a&lt;b", eb
 check "{{ s.contains(\"Jerry\") }}", "true", eb
@@ -289,9 +286,9 @@ check "{{ xs.size > 0 }}", "true", eb
 
 echo "--- scope ---"
 let outer = newScope()
-outer.setVar("a", initValue(1))
+outer["a"] = initValue(1)
 let inner = newScope(some(outer))
-inner.setVar("b", initValue(2))
+inner["b"] = initValue(2)
 check "{{ a }}{{ b }}", "12", inner
 check "{% set a = 9 %}{{ a }}", "9", inner
 check "{{ a }}", "1", outer

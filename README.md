@@ -14,8 +14,8 @@ No third-party dependencies; only the Nim standard library.
 import nimja_interp
 
 let scope = newScope()
-scope.setVar("name", initValue("World"))
-scope.setVar("count", initValue(3))
+scope["name"] = initValue("World")
+scope["count"] = initValue(3)
 
 echo tmpls("Hello, {{ name }}! {{ count }} new messages.", scope)
 # -> Hello, World! 3 new messages.
