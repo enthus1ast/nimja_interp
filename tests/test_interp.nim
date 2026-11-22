@@ -269,12 +269,12 @@ echo "--- string builtins ---"
 let eb = newScope()
 eb["s"] = initValue("Tom & Jerry <3 \"quotes\" & 'single'")
 eb["xs"] = initArray(@[initValue(1), initValue(2), initValue(3)])
-check "{{ s.escape }}", "Tom &amp; Jerry &lt;3 &quot;quotes&quot; &amp; &#39;single&#39;", eb
-check "{{ \"a<b\".escape }}", "a&lt;b", eb
+check "{{ s.escape }}", "Tom &amp;amp; Jerry &amp;lt;3 &amp;quot;quotes&amp;quot; &amp;amp; &amp;#39;single&amp;#39;", eb
+check "{{ \"a<b\".escape }}", "a&amp;lt;b", eb
 check "{{ s.contains(\"Jerry\") }}", "true", eb
 check "{{ s.startsWith(\"Tom\") }}", "true", eb
 check "{{ s.endsWith(\"single'\") }}", "true", eb
-check "{{ s.replace(\"&\", \"and\") }}", "Tom and Jerry <3 \"quotes\" and 'single'", eb
+check "{{ s.replace(\"&\", \"and\") }}", "Tom and Jerry &lt;3 &quot;quotes&quot; and &#39;single&#39;", eb
 check "{{ xs.reverse.join(\",\") }}", "3,2,1", eb
 check "{{ \"ab\".reverse }}", "ba", eb
 check "{{ \"-\".repeat(3) }}", "---", eb
@@ -292,6 +292,18 @@ inner["b"] = initValue(2)
 check "{{ a }}{{ b }}", "12", inner
 check "{% set a = 9 %}{{ a }}", "9", inner
 check "{{ a }}", "1", outer
+
+# --- default escaping ------------------------------------------------------
+
+let escScope = newScope()
+escScope["payload"] = initValue("</pre><script>alert(1)</script>")
+escScope["markup"] = initMarkup("<strong>ok</strong>")
+
+check "{{ payload }}", "&lt;/pre&gt;&lt;script&gt;alert(1)&lt;/script&gt;", escScope
+check "{{ markup }}", "<strong>ok</strong>", escScope
+check "{{ payload.len }}", "31", escScope
+check "{% if payload %}x{% endif %}", "x", escScope
+check "{{ markup.len }}", "19", escScope
 
 if failures > 0:
   echo failures, " FAILURES"

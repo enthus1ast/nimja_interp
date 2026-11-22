@@ -19,6 +19,7 @@ type
     vkObject ## ordered string -> value map
 
   Value* = ref object
+    trusted*: bool ## pre-rendered markup: rendered verbatim, never escaped
     case kind*: ValKind
     of vkNil:
       discard
@@ -57,6 +58,11 @@ proc initValue*(s: string): Value =
 
 proc initValue*(c: char): Value =
   Value(kind: vkString, stringVal: $c)
+
+proc initMarkup*(s: string): Value =
+  ## A string that is already HTML. Templates emit it verbatim; every other
+  ## value is escaped on output. Use this only for markup the program built.
+  Value(kind: vkString, stringVal: s, trusted: true)
 
 proc initArray*(items: seq[Value] = @[]): Value =
   Value(kind: vkArray, arr: items)

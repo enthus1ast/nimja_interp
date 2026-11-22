@@ -46,6 +46,21 @@ chain). `Value` is a small dynamic model:
 A `nil` `Value` means "undefined", which renders as `` and is falsy — so
 `{{ missing or "anon" }}` works.
 
+## Output is escaped by default
+
+`{{ expr }}` HTML-escapes the rendered string, so template output cannot be
+broken by data: a value holding `</pre><script>` arrives as text, not markup.
+Comparisons, builtins and `{% if %}` still see the raw value.
+
+When you *do* want to emit markup you built yourself, wrap it in `initMarkup`:
+
+```nim
+scope["row"] = initMarkup("<b>already HTML</b>")
+```
+
+and from a template, `{{ row }}` is emitted verbatim. Prefer a plain
+`initValue` unless the string is markup the program produced.
+
 Scopes nest: `newScope(some(parent))` inherits reads and keeps its own writes
 local.
 

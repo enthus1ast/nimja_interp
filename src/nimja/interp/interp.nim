@@ -506,7 +506,13 @@ proc renderNodes*(nodes: openArray[NNode], scope: Scope, buf: var string): Contr
     of nText:
       buf.add(node.text)
     of nOutput:
-      buf.add(evalExpr(node.children[0], scope).valueToStr)
+      let value = evalExpr(node.children[0], scope)
+      if value.isNilValue:
+        discard
+      elif value.trusted:
+        buf.add(value.valueToStr)
+      else:
+        buf.add(escapeHtml(value.valueToStr))
     of nExprStmt:
       discard evalExpr(node.children[0], scope)
     of nLet, nAssign:
@@ -715,6 +721,10 @@ proc render*(
 ): string =
   ## Render a compiled template into a string. When `blockToRender` is given,
   ## only that block is rendered (handy for htmx fragments).
+  ##
+  ## Output is escaped by default: `{{ value }}` HTML-escapes strings, so a
+  ## template cannot be broken by data. Wrap pre-built markup in `initMarkup`
+  ## to emit it verbatim.
   result = ""
   hoistBlocks(t.root, scope)
   for k, v in t.overrides:
