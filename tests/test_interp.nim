@@ -2,7 +2,7 @@ discard """
   joinable: false
 """
 
-import std/[os, strutils, options]
+import std/[os, strutils, options, tables]
 import nimja_interp
 
 var failures = 0
@@ -304,6 +304,38 @@ check "{{ markup }}", "<strong>ok</strong>", escScope
 check "{{ payload.len }}", "31", escScope
 check "{% if payload %}x{% endif %}", "x", escScope
 check "{{ markup.len }}", "19", escScope
+
+# --- builtin registry ------------------------------------------------------
+
+echo "--- builtin registry ---"
+for name in builtinNames:
+  if not builtinTable.hasKey(name):
+    inc failures
+    echo "FAIL missing builtin implementation: ", name
+if builtinTable.len != builtinNames.len:
+  inc failures
+  echo "FAIL builtinTable and builtinNames disagree: ", builtinTable.len, " vs ",
+    builtinNames.len
+
+# --- custom builtins -------------------------------------------------------
+
+echo "--- custom builtins ---"
+let cb = newScope()
+cb["name"] = initValue("world")
+cb.registerBuiltin(
+  "shout",
+  proc(args: seq[Value]): Value =
+    initValue(args[0].valueToStr.toUpperAscii & "!"),
+)
+check "{{ shout(name) }}", "WORLD!", cb
+check "{{ name.shout() }}", "WORLD!", cb
+check "{{ name.shout }}", "", cb # bare attribute access stays field access
+
+let cbChild = newScope(some(cb))
+check "{{ shout(\"hi\") }}", "HI!", cbChild # inherited through parent chain
+
+cb.registerBuiltin("len", proc(args: seq[Value]): Value = initValue(99))
+check "{{ len(name) }}", "99", cb # custom builtins shadow natives
 
 if failures > 0:
   echo failures, " FAILURES"

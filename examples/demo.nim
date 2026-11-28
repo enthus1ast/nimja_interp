@@ -33,6 +33,14 @@ echo "=== builtins ==="
 echo tmpls("{{ name.upper() }} {{ tags.join(\", \") }} {{ nums.len() }}", scope)
 echo tmpls("{{ \"  pad  \".strip() }} {{ -3.abs() }}", scope)
 
+echo "=== custom builtin ==="
+scope.registerBuiltin(
+  "bang",
+  proc(args: seq[Value]): Value =
+    initValue(args[0].valueToStr & "!"),
+)
+echo tmpls("{{ name.bang() }} {{ bang(\"hi\") }}", scope)
+
 echo "=== var / set ==="
 echo tmpls(
   "{% var total = count * 2 %}{{ total }}{% set total = total + 1 %}{{ total }}", scope

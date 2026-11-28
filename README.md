@@ -94,6 +94,27 @@ Builtins (usable as `x.f()`, `x.f` or `f(x)`): `len`/`count`, `pairs`, `items`,
 `{% for %}` iterates arrays (index, value), objects (key, value), `pairs()`
 output (key, value) and strings (index, char).
 
+### Custom builtins
+
+Host code can register its own builtins on a `Scope`:
+
+```nim
+let scope = newScope()
+scope["name"] = initValue("world")
+scope.registerBuiltin("shout", proc (args: seq[Value]): Value =
+  initValue(args[0].valueToStr.toUpperAscii & "!"))
+
+echo tmpls("{{ shout(name) }} / {{ name.shout() }}", scope)
+# -> WORLD! / WORLD!
+```
+
+Native builtins live in `src/nimja/interp/builtins.nim`; each is a
+`BuiltinProc` taking `seq[Value]`, and method calls receive the receiver as
+`args[0]`. Custom builtins shadow native ones of the same name and are
+inherited by child scopes. Call custom builtins with parentheses from a
+template: bare `{{ name.shout }}` is still field access, because the parser
+cannot know which custom names exist.
+
 ## Not supported (yet)
 
 `{% raw %}`, macros, `withcontext`/`withscope` modifiers, `self`, filter
@@ -105,6 +126,7 @@ the interpreter only knows the dynamic `Value` model above.
 ```
 src/nimja_interp.nim        public module
 src/nimja/interp/value.nim    dynamic Value model
+src/nimja/interp/builtins.nim builtin implementations + dispatch table
 src/nimja/interp/ast.nim      lexer + expression/statement parser
 src/nimja/interp/interp.nim   evaluator, renderer, template loading
 examples/demo.nim             one-liners for every feature

@@ -8,6 +8,9 @@
 # continue, stop, and function/method calls.
 
 import std/[strutils, math]
+import ./builtins
+
+export builtins.builtinNames
 
 proc isDigitC(c: char): bool {.inline.} =
   c in '0' .. '9'
@@ -125,15 +128,6 @@ proc newIdent*(name: string): NNode =
   let n = newN(nIdent)
   n.ident = name
   n
-
-const builtinNames* =
-  @[
-    "len", "count", "size", "pairs", "items", "keys", "values", "sample",
-    "upper", "lower",
-    "strip", "trim", "capitalize", "escape", "startsWith", "endsWith", "contains",
-    "replace", "reverse", "repeat", "join", "abs", "int", "float", "str", "string",
-  ]
-  ## Every builtin callable from a template.
 
 proc isBuiltin*(name: string): bool =
   ## True when `name` is the name of a builtin function.

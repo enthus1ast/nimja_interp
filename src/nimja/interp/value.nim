@@ -6,7 +6,7 @@
 # *undefined* value (an unset variable), while `vkNil` represents an explicit
 # null literal.
 
-import std/strutils
+import std/[strutils, parseutils]
 
 type
   ValKind* = enum
@@ -105,6 +105,44 @@ proc lenOf*(v: Value): int =
   of vkArray: v.arr.len
   of vkObject: v.keys.len
   else: 0
+
+# ---------------------------------------------------------------------------
+# Coercions
+# ---------------------------------------------------------------------------
+
+proc toFloat*(v: Value): float =
+  ## Coerce any value to a float, defaulting to 0 when not numeric.
+  if v == nil:
+    return 0.0
+  case v.kind
+  of vkFloat:
+    v.floatVal
+  of vkInt:
+    float(v.intVal)
+  of vkBool:
+    float(if v.boolVal: 1 else: 0)
+  of vkString:
+    var f: float
+    if parseutils.parseFloat(v.stringVal, f) > 0: f else: 0.0
+  else:
+    0.0
+
+proc toInt*(v: Value): int =
+  ## Coerce any value to an integer, defaulting to 0 when not numeric.
+  if v == nil:
+    return 0
+  case v.kind
+  of vkInt:
+    v.intVal
+  of vkFloat:
+    v.floatVal.int
+  of vkBool:
+    (if v.boolVal: 1 else: 0)
+  of vkString:
+    var n: int
+    if parseutils.parseInt(v.stringVal, n) > 0: n else: 0
+  else:
+    0
 
 # ---------------------------------------------------------------------------
 # Display

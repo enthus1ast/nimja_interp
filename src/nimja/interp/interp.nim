@@ -4,22 +4,26 @@
 # recursively and producing a string. Runtime values are the small dynamic
 # `Value` in value.nim.
 
-import std/[strutils, tables, parseutils, options, random, math, os]
+import std/[tables, options, math, os]
 import ./ast
 import ./value
+import ./builtins
 
 export value, options
+export builtins.BuiltinProc, builtins.builtinTable, builtins.escapeHtml
 
 type Scope* = ref object
   ## A variable environment: a table of name -> Value with a parent chain.
   vars*: OrderedTable[string, Value]
   blocks*: OrderedTable[string, NNode] ## named `block` definitions
+  builtins*: OrderedTable[string, BuiltinProc] ## user-defined builtins
   parent*: Option[Scope]
 
 proc newScope*(parent: Option[Scope] = none(Scope)): Scope =
   Scope(
     vars: initOrderedTable[string, Value](0),
     blocks: initOrderedTable[string, NNode](0),
+    builtins: initOrderedTable[string, BuiltinProc](0),
     parent: parent,
   )
 
@@ -56,6 +60,23 @@ proc lookupBlock*(scope: Scope, name: string): NNode =
       break
   nil
 
+proc registerBuiltin*(scope: Scope, name: string, fn: BuiltinProc) =
+  ## Register a user-defined builtin. It shadows native builtins of the same
+  ## name for this scope and its children.
+  scope.builtins[name] = fn
+
+proc lookupBuiltin*(scope: Scope, name: string): BuiltinProc =
+  ## Find a user-defined builtin, walking up the parent chain.
+  var s: Scope = scope
+  while s != nil:
+    if s.builtins.hasKey(name):
+      return s.builtins[name]
+    if s.parent.isSome:
+      s = s.parent.get()
+    else:
+      break
+  nil
+
 # ---------------------------------------------------------------------------
 # Coercions
 # ---------------------------------------------------------------------------
@@ -80,40 +101,6 @@ proc truthy*(v: Value): bool =
     v.arr.len > 0
   of vkObject:
     v.keys.len > 0
-
-proc toFloat*(v: Value): float =
-  ## Coerce any value to a float, defaulting to 0 when not numeric.
-  if v == nil:
-    return 0.0
-  case v.kind
-  of vkFloat:
-    v.floatVal
-  of vkInt:
-    float(v.intVal)
-  of vkBool:
-    float(if v.boolVal: 1 else: 0)
-  of vkString:
-    var f: float
-    if parseutils.parseFloat(v.stringVal, f) > 0: f else: 0.0
-  else:
-    0.0
-
-proc toInt*(v: Value): int =
-  ## Coerce any value to an integer, defaulting to 0 when not numeric.
-  if v == nil:
-    return 0
-  case v.kind
-  of vkInt:
-    v.intVal
-  of vkFloat:
-    v.floatVal.int
-  of vkBool:
-    (if v.boolVal: 1 else: 0)
-  of vkString:
-    var n: int
-    if parseutils.parseInt(v.stringVal, n) > 0: n else: 0
-  else:
-    0
 
 proc valuesEqual(a, b: Value): bool =
   ## Equality, with numeric cross-comparison between int and float.
@@ -220,158 +207,14 @@ proc binOp*(a, b: Value, op: string): Value =
 # Builtins
 # ---------------------------------------------------------------------------
 
-proc escapeHtml*(s: string): string =
-  ## Escapes `& < > " '` for safe embedding in HTML/XML text and attributes.
-  ## Output is XML-safe too, which is what feeds and sitemaps need.
-  result = newStringOfCap(s.len + s.len div 8)
-  for c in s:
-    case c
-    of '&':
-      result.add("&amp;")
-    of '<':
-      result.add("&lt;")
-    of '>':
-      result.add("&gt;")
-    of '"':
-      result.add("&quot;")
-    of '\'':
-      result.add("&#39;")
-    else:
-      result.add(c)
-
-proc callBuiltin*(callee: string, args: seq[Value]): Value =
-  ## Call a builtin function by name. Kept small for the JSON-like subset.
-  let arg0 =
-    if args.len > 0:
-      args[0]
-    else:
-      nil
-  case callee
-  of "len", "count", "size":
-    return initValue(arg0.lenOf)
-  of "pairs":
-    # An array of {key, value} objects so `for k, v in x.pairs()` destructures.
-    let col = initArray()
-    if arg0 != nil and arg0.kind == vkObject:
-      for i in 0 ..< arg0.keys.len:
-        col.arr.add(
-          initObject(@["key", "value"], @[initValue(arg0.keys[i]), arg0.vals[i]])
-        )
-    return col
-  of "items":
-    let col = initArray()
-    if arg0 != nil and arg0.kind == vkObject:
-      for v in arg0.vals:
-        col.arr.add(v)
-    elif arg0 != nil and arg0.kind == vkArray:
-      for v in arg0.arr:
-        col.arr.add(v)
-    return col
-  of "keys":
-    let col = initArray()
-    if arg0 != nil and arg0.kind == vkObject:
-      for k in arg0.keys:
-        col.arr.add(initValue(k))
-    return col
-  of "values":
-    let col = initArray()
-    if arg0 != nil and arg0.kind == vkObject:
-      for v in arg0.vals:
-        col.arr.add(v)
-    return col
-  of "sample":
-    if arg0 != nil and arg0.kind == vkArray and arg0.arr.len > 0:
-      return arg0.arr[rand(arg0.arr.len - 1)]
-    elif arg0 != nil and arg0.kind == vkObject and arg0.vals.len > 0:
-      return arg0.vals[rand(arg0.vals.len - 1)]
-    else:
-      return nil
-  of "upper", "lower", "strip", "trim", "capitalize", "escape":
-    let s = arg0.valueToStr
-    case callee
-    of "upper":
-      return initValue(s.toUpperAscii)
-    of "lower":
-      return initValue(s.toLowerAscii)
-    of "strip", "trim":
-      return initValue(s.strip)
-    of "escape":
-      return initValue(s.escapeHtml)
-    else:
-      return initValue(s.capitalizeAscii)
-  of "startsWith", "endsWith", "contains":
-    let s = arg0.valueToStr
-    let needle =
-      if args.len > 1:
-        args[1].valueToStr
-      else:
-        ""
-    case callee
-    of "startsWith":
-      return initValue(s.startsWith(needle))
-    of "endsWith":
-      return initValue(s.endsWith(needle))
-    else:
-      return initValue(s.contains(needle))
-  of "replace":
-    let s = arg0.valueToStr
-    let needle =
-      if args.len > 1:
-        args[1].valueToStr
-      else:
-        ""
-    let repl =
-      if args.len > 2:
-        args[2].valueToStr
-      else:
-        ""
-    return initValue(s.replace(needle, repl))
-  of "reverse":
-    if arg0 != nil and arg0.kind == vkArray:
-      var rev = newSeq[Value](arg0.arr.len)
-      for i, item in arg0.arr:
-        rev[arg0.arr.len - 1 - i] = item
-      return initArray(rev)
-    let s = arg0.valueToStr
-    var outStr = newStringOfCap(s.len)
-    for i in countdown(s.len - 1, 0):
-      outStr.add(s[i])
-    return initValue(outStr)
-  of "repeat":
-    let s = arg0.valueToStr
-    let n =
-      if args.len > 1:
-        toInt(args[1])
-      else:
-        0
-    var outStr = ""
-    for i in 0 ..< n:
-      outStr.add(s)
-    return initValue(outStr)
-  of "join":
-    let sep =
-      if args.len > 1:
-        args[1].valueToStr
-      else:
-        ", "
-    var parts: seq[string] = @[]
-    if arg0 != nil and arg0.kind == vkArray:
-      for v in arg0.arr:
-        parts.add(v.valueToStr)
-    return initValue(parts.join(sep))
-  of "abs":
-    if arg0 != nil and arg0.kind == vkInt:
-      return initValue(abs(arg0.intVal))
-    else:
-      return initValue(abs(toFloat(arg0)))
-  of "int":
-    return initValue(toInt(arg0))
-  of "float":
-    return initValue(toFloat(arg0))
-  of "str", "string":
-    return initValue(arg0.valueToStr)
-  else:
-    return nil
+proc callBuiltin*(callee: string, args: seq[Value], scope: Scope = nil): Value =
+  ## Call a builtin by name. User-registered builtins on `scope` shadow the
+  ## native table in builtins.nim.
+  if scope != nil:
+    let custom = lookupBuiltin(scope, callee)
+    if custom != nil:
+      return custom(args)
+  callBuiltinBase(callee, args)
 
 # ---------------------------------------------------------------------------
 # Expression evaluation
@@ -441,7 +284,7 @@ proc evalExpr*(node: NNode, scope: Scope): Value =
     for i in 1 ..< node.children.len:
       args.add(evalExpr(node.children[i], scope))
     if calleeNode.kind == nIdent:
-      callBuiltin(calleeNode.ident, args)
+      callBuiltin(calleeNode.ident, args, scope)
     elif calleeNode.kind == nDot:
       let obj = evalExpr(calleeNode.children[0], scope)
       # Methods receive the receiver as their first argument.
@@ -450,7 +293,7 @@ proc evalExpr*(node: NNode, scope: Scope): Value =
           @[obj] & args
         else:
           args
-      callBuiltin(calleeNode.text, methodArgs)
+      callBuiltin(calleeNode.text, methodArgs, scope)
     else:
       nil
   else:
