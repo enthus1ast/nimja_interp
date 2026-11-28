@@ -337,6 +337,10 @@ check "{{ shout(\"hi\") }}", "HI!", cbChild # inherited through parent chain
 cb.registerBuiltin("len", proc(args: seq[Value]): Value = initValue(99))
 check "{{ len(name) }}", "99", cb # custom builtins shadow natives
 
+cb.registerBuiltin("answer", proc(args: seq[Value]): Value = initValue(40))
+check "{{ answer() + 2 }}", "42", cb
+check "{{ answer() * 2 + 2 }}", "82", cb
+
 if failures > 0:
   echo failures, " FAILURES"
   quit 1
