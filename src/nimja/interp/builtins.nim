@@ -5,7 +5,7 @@
 # aliases) to implementations; add a builtin by writing a `bi*` proc and adding
 # its name(s) to the table.
 
-import std/[strutils, tables, random, math]
+import std/[strutils, tables, random, math, algorithm]
 import ./value
 
 type BuiltinProc* = proc(args: seq[Value]): Value
@@ -81,9 +81,9 @@ proc biValues(args: seq[Value]): Value =
 proc biSample(args: seq[Value]): Value =
   let v = argAt(args, 0)
   if v != nil and v.kind == vkArray and v.arr.len > 0:
-    return v.arr[rand(v.arr.len - 1)]
+    return v.arr.sample()
   elif v != nil and v.kind == vkObject and v.vals.len > 0:
-    return v.vals[rand(v.vals.len - 1)]
+    return v.vals.sample()
   nil
 
 proc biUpper(args: seq[Value]): Value =
@@ -119,23 +119,15 @@ proc biReplace(args: seq[Value]): Value =
 proc biReverse(args: seq[Value]): Value =
   let v = argAt(args, 0)
   if v != nil and v.kind == vkArray:
-    var rev = newSeq[Value](v.arr.len)
-    for i, item in v.arr:
-      rev[v.arr.len - 1 - i] = item
-    return initArray(rev)
-  let s = v.valueToStr
-  var outStr = newStringOfCap(s.len)
-  for i in countdown(s.len - 1, 0):
-    outStr.add(s[i])
-  initValue(outStr)
+    return initArray(v.arr.reversed)
+  var s = v.valueToStr
+  s.reverse()
+  initValue(s)
 
 proc biRepeat(args: seq[Value]): Value =
   let s = argAt(args, 0).valueToStr
-  let n = toInt(argAt(args, 1))
-  var outStr = ""
-  for i in 0 ..< n:
-    outStr.add(s)
-  initValue(outStr)
+  let n = max(0, toInt(argAt(args, 1)))
+  initValue(s.repeat(n.Natural))
 
 proc biJoin(args: seq[Value]): Value =
   let sep =
