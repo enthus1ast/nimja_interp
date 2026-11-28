@@ -10,30 +10,6 @@
 import std/[strutils, math, tables]
 import ./builtins
 
-proc isDigitC(c: char): bool {.inline.} =
-  c in '0' .. '9'
-
-proc isAlphaC(c: char): bool {.inline.} =
-  c in 'a' .. 'z' or c in 'A' .. 'Z'
-
-proc isAlnumC(c: char): bool {.inline.} =
-  c.isDigitC or c.isAlphaC
-
-proc isWsC(c: char): bool {.inline.} =
-  c in {' ', '\t', '\n', '\r'}
-
-proc ltrimWs(s: string): string =
-  var i = 0
-  while i < s.len and s[i].isWsC:
-    inc i
-  s[i ..< s.len]
-
-proc rtrimWs(s: string): string =
-  var e = s.len
-  while e > 0 and s[e - 1].isWsC:
-    dec e
-  s[0 ..< e]
-
 type
   NKind = enum
     nText ## raw template text
@@ -191,9 +167,9 @@ proc lex*(src: string): seq[Part] =
     if p.kind == pText or (not p.ltrim and not p.rtrim):
       continue
     if p.ltrim and n > 0 and result[n - 1].kind == pText:
-      result[n - 1].text = result[n - 1].text.rtrimWs
+      result[n - 1].text = result[n - 1].text.strip(leading = false)
     if p.rtrim and n + 1 < result.len and result[n + 1].kind == pText:
-      result[n + 1].text = result[n + 1].text.ltrimWs
+      result[n + 1].text = result[n + 1].text.strip(trailing = false)
 
 # ---------------------------------------------------------------------------
 # Expression parser (recursive descent)
@@ -225,7 +201,7 @@ proc parseExpr*(s: string): NNode =
     if t[pos ..< pos + w.len] != w:
       return false
     let after = pos + w.len
-    after >= t.len or not (t[after].isAlnumC or t[after] == '_')
+    after >= t.len or not (t[after].isAlphaNumeric or t[after] == '_')
 
   proc take(w: string): bool =
     if startsWord(w):
@@ -270,14 +246,14 @@ proc parseExpr*(s: string): NNode =
         raise newException(ValueError, "nimja_interp: unterminated string literal")
       inc pos # closing quote
       newLit(buf, false, false, false)
-    elif peek().isDigitC:
+    elif peek().isDigit:
       var buf = ""
       var isFloat = false
       while pos < t.len:
-        if t[pos].isDigitC:
+        if t[pos].isDigit:
           buf.add(t[pos])
           inc pos
-        elif t[pos] == '.' and not isFloat and pos + 1 < t.len and t[pos + 1].isDigitC:
+        elif t[pos] == '.' and not isFloat and pos + 1 < t.len and t[pos + 1].isDigit:
           isFloat = true
           buf.add('.')
           inc pos
@@ -294,7 +270,7 @@ proc parseExpr*(s: string): NNode =
       inner
     else:
       var buf = ""
-      while pos < t.len and (t[pos].isAlnumC or t[pos] == '_'):
+      while pos < t.len and (t[pos].isAlphaNumeric or t[pos] == '_'):
         buf.add(t[pos])
         inc pos
       if buf.len == 0:
@@ -323,7 +299,7 @@ proc parseExpr*(s: string): NNode =
         inc pos
         skipWs()
         var name = ""
-        while pos < t.len and (t[pos].isAlnumC or t[pos] == '_'):
+        while pos < t.len and (t[pos].isAlphaNumeric or t[pos] == '_'):
           name.add(t[pos])
           inc pos
         var field = newDot(node, name)
@@ -506,7 +482,7 @@ proc parseTemplate*(src: string): NNode =
     while k < p.text.len and p.text[k] in {' ', '\t'}:
       inc k
     var nm = ""
-    while k < p.text.len and (p.text[k].isAlnumC or p.text[k] == '_'):
+    while k < p.text.len and (p.text[k].isAlphaNumeric or p.text[k] == '_'):
       nm.add(p.text[k])
       inc k
     nm
