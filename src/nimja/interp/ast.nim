@@ -7,10 +7,8 @@
 # `{% for %}`, `{% var %}`, assignments, comments, blocks, render, break,
 # continue, stop, and function/method calls.
 
-import std/[strutils, math]
+import std/[strutils, math, tables]
 import ./builtins
-
-export builtins.builtinNames
 
 proc isDigitC(c: char): bool {.inline.} =
   c in '0' .. '9'
@@ -131,7 +129,7 @@ proc newIdent*(name: string): NNode =
 
 proc isBuiltin*(name: string): bool =
   ## True when `name` is the name of a builtin function.
-  builtinNames.contains(name)
+  builtinTable.hasKey(name)
 
 # ---------------------------------------------------------------------------
 # Lexer: split template into parts

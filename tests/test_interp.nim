@@ -2,7 +2,7 @@ discard """
   joinable: false
 """
 
-import std/[os, strutils, options, tables]
+import std/[os, strutils, options]
 import nimja_interp
 
 var failures = 0
@@ -304,18 +304,6 @@ check "{{ markup }}", "<strong>ok</strong>", escScope
 check "{{ payload.len }}", "31", escScope
 check "{% if payload %}x{% endif %}", "x", escScope
 check "{{ markup.len }}", "19", escScope
-
-# --- builtin registry ------------------------------------------------------
-
-echo "--- builtin registry ---"
-for name in builtinNames:
-  if not builtinTable.hasKey(name):
-    inc failures
-    echo "FAIL missing builtin implementation: ", name
-if builtinTable.len != builtinNames.len:
-  inc failures
-  echo "FAIL builtinTable and builtinNames disagree: ", builtinTable.len, " vs ",
-    builtinNames.len
 
 # --- custom builtins -------------------------------------------------------
 

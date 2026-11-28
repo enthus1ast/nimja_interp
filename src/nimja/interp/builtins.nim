@@ -2,8 +2,8 @@
 #
 # Every builtin is a `BuiltinProc`, so native and user-registered functions use
 # the same calling convention. `builtinTable` maps template names (including
-# aliases) to implementations; `builtinNames` is the parser's view of the same
-# set. Add a builtin by writing a `bi*` proc and adding its name(s) to both.
+# aliases) to implementations; add a builtin by writing a `bi*` proc and adding
+# its name(s) to the table.
 
 import std/[strutils, tables, random, math]
 import ./value
@@ -165,15 +165,6 @@ proc biFloat(args: seq[Value]): Value =
 
 proc biStr(args: seq[Value]): Value =
   initValue(argAt(args, 0).valueToStr)
-
-const builtinNames* =
-  @[
-    "len", "count", "size", "pairs", "items", "keys", "values", "sample",
-    "upper", "lower",
-    "strip", "trim", "capitalize", "escape", "startsWith", "endsWith", "contains",
-    "replace", "reverse", "repeat", "join", "abs", "int", "float", "str", "string",
-  ]
-  ## Every builtin callable from a template.
 
 let builtinTable* = block:
   var t = initTable[string, BuiltinProc]()
